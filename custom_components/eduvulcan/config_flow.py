@@ -168,7 +168,15 @@ class EduVulcanConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_TENANT_OVERRIDES, default=""): str,
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id="user",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "login_url": "https://eduvulcan.pl",
+                "api_url": "https://eduvulcan.pl/api/ap",
+            },
+        )
 
     async def async_step_students(
         self, user_input: dict[str, Any] | None = None

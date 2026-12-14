@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Połącz z eduVULCAN",
-        "description": "Zaloguj się na https://eduvulcan.pl w przeglądarce, otwórz https://eduvulcan.pl/api/ap (strona wygląda na pustą, bo token jest w ukrytym polu), naciśnij Ctrl+U (Pokaż źródło strony), skopiuj wszystko (Ctrl+A, Ctrl+C) i wklej poniżej (lub wklej wygenerowany plik session.json).",
+        "description": "Zaloguj się na {login_url} w przeglądarce, otwórz {api_url} (strona wygląda na pustą, bo token jest w ukrytym polu), naciśnij Ctrl+U (Pokaż źródło strony), skopiuj wszystko (Ctrl+A, Ctrl+C) i wklej poniżej (lub wklej wygenerowany plik session.json).",
         "data": {
           "ap_payload": "Zawartość /api/ap (HTML/JSON) lub session.json",
           "tenant_overrides": "Opcjonalne nadpisania hostów (JSON)"

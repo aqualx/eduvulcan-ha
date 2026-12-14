@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to eduVULCAN",
-        "description": "Log in to https://eduvulcan.pl in your browser, open https://eduvulcan.pl/api/ap (the page looks blank because the token is in a hidden field), press Ctrl+U (View Page Source), copy everything (Ctrl+A, Ctrl+C), and paste it below (or paste a pre-generated session.json).",
+        "description": "Log in to {login_url} in your browser, open {api_url} (the page looks blank because the token is in a hidden field), press Ctrl+U (View Page Source), copy everything (Ctrl+A, Ctrl+C), and paste it below (or paste a pre-generated session.json).",
         "data": {
           "ap_payload": "/api/ap HTML/JSON or session.json",
           "tenant_overrides": "Optional tenant host overrides (JSON)"
