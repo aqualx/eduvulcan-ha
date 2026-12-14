@@ -267,7 +267,13 @@ class EduVulcanConfigFlow(ConfigFlow, domain=DOMAIN):
             }
         )
         return self.async_show_form(
-            step_id="reauth_confirm", data_schema=schema, errors=errors
+            step_id="reauth_confirm",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "login_url": "https://eduvulcan.pl",
+                "api_url": "https://eduvulcan.pl/api/ap",
+            },
         )
 
 

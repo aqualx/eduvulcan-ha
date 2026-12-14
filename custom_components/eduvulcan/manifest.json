@@ -3,10 +3,10 @@
   "name": "eduVULCAN",
   "codeowners": ["@aqualx"],
   "config_flow": true,
+  "dependencies": ["http", "recorder"],
   "documentation": "https://github.com/aqualx/eduvulcan-ha",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/aqualx/eduvulcan-ha/issues",
   "requirements": ["eduvulcan-api>=0.1.1"],
-  "version": "0.1.0",
-  "categories": ["calendar"]
+  "version": "0.1.0"
 }

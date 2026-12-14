@@ -18,7 +18,7 @@
       },
       "reauth_confirm": {
         "title": "Ponowne uwierzytelnienie eduVULCAN",
-        "description": "Sesja eduVULCAN wygasła. Zaloguj się na https://eduvulcan.pl, otwórz https://eduvulcan.pl/api/ap i wklej nową zawartość poniżej.",
+        "description": "Sesja eduVULCAN wygasła. Zaloguj się na {login_url}, otwórz {api_url} i wklej nową zawartość poniżej.",
         "data": {
           "ap_payload": "Zawartość /api/ap (HTML/JSON) lub session.json"
         }

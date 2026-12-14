@@ -18,7 +18,7 @@
       },
       "reauth_confirm": {
         "title": "Re-authenticate eduVULCAN",
-        "description": "Your eduVULCAN session expired. Log in to https://eduvulcan.pl, open https://eduvulcan.pl/api/ap, and paste the new payload below.",
+        "description": "Your eduVULCAN session expired. Log in to {login_url}, open {api_url}, and paste the new payload below.",
         "data": {
           "ap_payload": "/api/ap HTML/JSON or session.json"
         }
