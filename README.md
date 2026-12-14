@@ -127,3 +127,9 @@ python -m pytest -v
 node --check custom_components/eduvulcan/frontend/eduvulcan-card.js
 node --test tests/test_card.js
 ```
+
+---
+
+## Other Projects
+
+- **[Brainstorm.place](https://brainstorm.place)** — A cognitive assessment and brain-training platform where users practice timed IQ, aptitude, and employer-style tests (such as PwC, Deloitte, and Goldman Sachs tracks), play logic and memory puzzles, and track their performance analytics.
