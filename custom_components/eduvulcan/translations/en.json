@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to eduVULCAN",
+        "description": "Log in to https://eduvulcan.pl in your browser, open https://eduvulcan.pl/api/ap (the page looks blank because the token is in a hidden field), press Ctrl+U (View Page Source), copy everything (Ctrl+A, Ctrl+C), and paste it below (or paste a pre-generated session.json).",
+        "data": {
+          "ap_payload": "/api/ap HTML/JSON or session.json",
+          "tenant_overrides": "Optional tenant host overrides (JSON)"
+        }
+      },
+      "students": {
+        "title": "Select students",
+        "description": "Choose which students on this account to track in Home Assistant.",
+        "data": {
+          "pupil_ids": "Students"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate eduVULCAN",
+        "description": "Your eduVULCAN session expired. Log in to https://eduvulcan.pl, open https://eduvulcan.pl/api/ap, and paste the new payload below.",
+        "data": {
+          "ap_payload": "/api/ap HTML/JSON or session.json"
+        }
+      }
+    },
+    "error": {
+      "invalid_payload": "Could not parse /api/ap or session.json payload.",
+      "auth_failed": "Authentication or device registration failed.",
+      "no_students": "No students were found on this account.",
+      "cannot_connect": "Could not connect to eduVULCAN.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This eduVULCAN account is already configured.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "eduVULCAN Options",
+        "data": {
+          "scan_interval": "Polling interval (minutes)",
+          "lookahead_days": "Schedule / exams lookahead (days)",
+          "homework_lookback_days": "Past homework lookback (days, 0 to hide)",
+          "per_subject_sensors": "Create per-subject grade sensors (in Diagnostic section)",
+          "fire_events": "Fire Home Assistant bus events (eduvulcan_event)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "latest_grade": { "name": "Latest grade" },
+      "grades_count": { "name": "Grades count" },
+      "subjects_average": { "name": "Subjects average" },
+      "next_lesson": { "name": "Next lesson" },
+      "unread_messages": { "name": "Unread messages" },
+      "attendance_today": { "name": "Attendance today" },
+      "lucky_number": { "name": "Lucky number" },
+      "student_info": { "name": "Student info" },
+      "upcoming_exams": { "name": "Upcoming exams" },
+      "subject_grades": { "name": "Grades {subject}" },
+      "subject_average": { "name": "Average {subject}" }
+    },
+    "calendar": {
+      "timetable": { "name": "Timetable" },
+      "exams": { "name": "Exams" }
+    },
+    "todo": {
+      "homework": { "name": "Homework" }
+    }
+  }
+}

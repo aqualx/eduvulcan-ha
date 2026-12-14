@@ -1,0 +1,375 @@
+blueprint:
+  name: "Child School Attendance Alert (First Lesson Check)"
+  description: >-
+    Monitors a child's school timetable calendar (such as a Librus, Vulcan, or
+    Google Calendar schedule), identifies the first active (non-canceled)
+    lesson of the day, waits a customizable grace delay after that lesson
+    starts, and sends an alert if the child is not at the configured school
+    zone. Supports optional bypass switches (sick day / holiday), persistent
+    notifications, custom alert actions, and optional late-arrival confirmation.
+  domain: automation
+  source_url: https://github.com/aqualx/home-assistant-blueprints/blob/main/blueprints/automation/school_attendance_alert/school_attendance_alert.yaml
+  input:
+    timetable_calendar:
+      name: School Timetable Calendar
+      description: >-
+        Calendar entity containing the child's lesson schedule (e.g.
+        calendar.child_school_timetable).
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+    child_entity:
+      name: Child Person or Device Tracker
+      description: >-
+        Person or device_tracker entity representing the child (e.g.
+        person.child or device_tracker.child_phone).
+      selector:
+        entity:
+          filter:
+            - domain: person
+            - domain: device_tracker
+    school_zone:
+      name: School Location Zone
+      description: >-
+        Zone entity representing the school location (e.g. zone.school).
+      selector:
+        entity:
+          filter:
+            - domain: zone
+    delay_minutes:
+      name: Grace Delay After 1st Lesson Start (minutes)
+      description: >-
+        How many minutes to wait after the first active lesson starts before
+        alerting if the child has still not arrived at the school zone. Set to
+        0 to alert immediately at lesson start.
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 120
+          step: 1
+          unit_of_measurement: minutes
+          mode: box
+    canceled_keywords:
+      name: Canceled / Ignored Lesson Keywords
+      description: >-
+        Comma-separated case-insensitive keywords or prefixes used to skip
+        canceled or non-attendance lessons (e.g. "[Canceled], Odwołane"). If
+        the first scheduled lesson matches, the next non-matching lesson
+        becomes the first lesson of the day. Leave empty to disable filtering.
+      default: "[Canceled]"
+      selector:
+        text: {}
+    ignore_all_day_events:
+      name: Ignore All-Day Events
+      description: >-
+        Skip all-day calendar events (such as holidays, school trips, or
+        reminders) when determining the first lesson of the day.
+      default: true
+      selector:
+        boolean: {}
+    bypass_entities:
+      name: Bypass Entities (Optional)
+      description: >-
+        Optional input_boolean, switch, or binary_sensor entities (e.g. sick
+        day, school holiday, or vacation mode) that suppress the alert while
+        turned ON.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: input_boolean
+            - domain: switch
+            - domain: binary_sensor
+    notify_entities:
+      name: Notification Entities (Optional)
+      description: >-
+        One or more notify.* entities (e.g. notify.parent_phone, notify.parent_tablet) to
+        receive the alert via notify.send_message.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: notify
+    send_persistent_notification:
+      name: Create Persistent Notification
+      description: >-
+        Also create a persistent notification in the Home Assistant sidebar
+        when the alert triggers.
+      default: false
+      selector:
+        boolean: {}
+    notification_title:
+      name: Alert Notification Title
+      description: >-
+        Title for the alert notification. Supports templates using child_name,
+        school_zone_name, child_location, first_lesson_summary,
+        first_lesson_start, and delay_minutes.
+      default: "{{ child_name }} is not at school"
+      selector:
+        text: {}
+    notification_message:
+      name: Alert Notification Message
+      description: >-
+        Body of the alert notification. Supports templates using child_name,
+        school_zone_name, child_location, first_lesson_summary,
+        first_lesson_start, and delay_minutes.
+      default: >-
+        {{ child_name }} is not at {{ school_zone_name }} {{ delay_minutes }} min
+        after 1st lesson started ({{ first_lesson_summary }} at
+        {{ first_lesson_start }}). Current location: {{ child_location }}.
+      selector:
+        text:
+          multiline: true
+    custom_alert_actions:
+      name: Additional Alert Actions (Optional)
+      description: >-
+        Optional custom actions to run when the alert triggers (e.g.
+        notify.mobile_app_* with high-priority data, Telegram, or TTS). You can
+        reference alert_title, alert_message, child_name, school_zone_name,
+        child_location, first_lesson_summary, first_lesson_start, and
+        delay_minutes in templates.
+      default: []
+      selector:
+        action: {}
+    notify_on_late_arrival:
+      name: Notify When Child Arrives Late
+      description: >-
+        After an alert is sent, keep watching for up to the follow-up window
+        below and send a confirmation notification once the child arrives at
+        the school zone.
+      default: false
+      selector:
+        boolean: {}
+    late_arrival_window_minutes:
+      name: Late Arrival Follow-Up Window (minutes)
+      description: >-
+        How long after the alert to keep watching for late arrival when
+        'Notify When Child Arrives Late' is enabled.
+      default: 60
+      selector:
+        number:
+          min: 5
+          max: 360
+          step: 5
+          unit_of_measurement: minutes
+          mode: box
+
+mode: single
+max_exceeded: silent
+
+variables:
+  timetable_calendar: !input timetable_calendar
+  child_entity: !input child_entity
+  school_zone: !input school_zone
+  delay_minutes: !input delay_minutes
+  canceled_keywords: !input canceled_keywords
+  ignore_all_day_events: !input ignore_all_day_events
+  bypass_entities: !input bypass_entities
+  notify_entities: !input notify_entities
+  send_persistent_notification: !input send_persistent_notification
+  notify_on_late_arrival: !input notify_on_late_arrival
+  late_arrival_window_minutes: !input late_arrival_window_minutes
+  bypass_list: >-
+    {{ bypass_entities if bypass_entities is list else ([bypass_entities] if bypass_entities else []) }}
+  notify_list: >-
+    {{ notify_entities if notify_entities is list else ([notify_entities] if notify_entities else []) }}
+  child_name: >-
+    {{ state_attr(child_entity, 'friendly_name') | default(child_entity, true) }}
+  school_zone_name: >-
+    {{ state_attr(school_zone, 'friendly_name') | default(school_zone, true) }}
+  school_zone_state_match: >-
+    {{ 'home' if school_zone == 'zone.home' else (state_attr(school_zone, 'friendly_name') | default('', true)) }}
+
+triggers:
+  - trigger: calendar
+    entity_id: !input timetable_calendar
+    event: start
+    offset: "00:00:00"
+
+conditions:
+  - alias: Not bypassed
+    condition: template
+    value_template: >-
+      {{ bypass_list | select('is_state', 'on') | list | length == 0 }}
+
+actions:
+  - alias: Fetch today's timetable events
+    action: calendar.get_events
+    target:
+      entity_id: !input timetable_calendar
+    data:
+      start_date_time: "{{ today_at('00:00:00').isoformat() }}"
+      end_date_time: "{{ today_at('23:59:59').isoformat() }}"
+    response_variable: today_schedule
+
+  - alias: Determine whether the triggering event is the first active lesson of today
+    variables:
+      first_lesson_check: >-
+        {% set kw_list = (canceled_keywords | default('', true) | string).split(',')
+           | map('trim') | map('lower') | reject('eq', '') | list %}
+        {% set raw_events = (today_schedule.get(timetable_calendar, {})).get('events', []) %}
+        {% set ns = namespace(first_event=none, first_ts=none) %}
+        {% for ev in raw_events %}
+          {% set s_str = ev.get('start', '') | string %}
+          {% set is_all_day = ('T' not in s_str and ' ' not in s_str) %}
+          {% if not (ignore_all_day_events and is_all_day) %}
+            {% set sum_low = (ev.get('summary', '') | string) | lower %}
+            {% set kw_ns = namespace(canceled=false) %}
+            {% for kw in kw_list %}
+              {% if kw in sum_low %}
+                {% set kw_ns.canceled = true %}
+              {% endif %}
+            {% endfor %}
+            {% if not kw_ns.canceled %}
+              {% set ts = as_timestamp(s_str, none) %}
+              {% if ts is not none and (ns.first_ts is none or ts < ns.first_ts) %}
+                {% set ns.first_ts = ts %}
+                {% set ns.first_event = ev %}
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {% set trig_start = trigger.calendar_event.start | default('', true) | string %}
+        {% set trig_ts = as_timestamp(trig_start, none) %}
+        {% set trig_summary = trigger.calendar_event.summary | default('', true) | string %}
+        {% set is_first = (
+          ns.first_event is not none
+          and trig_ts is not none
+          and trig_ts == ns.first_ts
+          and trig_summary == (ns.first_event.get('summary', '') | string)
+        ) %}
+        {{ {
+          'is_first': is_first,
+          'summary': (ns.first_event.get('summary', '') | string) if ns.first_event is not none else '',
+          'start_hhmm': (ns.first_ts | timestamp_custom('%H:%M', true)) if ns.first_ts is not none else ''
+        } }}
+      is_first_lesson: "{{ first_lesson_check.is_first }}"
+      first_lesson_summary: "{{ first_lesson_check.summary }}"
+      first_lesson_start: "{{ first_lesson_check.start_hhmm }}"
+
+  - alias: Stop if this is not the first active lesson of today
+    condition: template
+    value_template: "{{ is_first_lesson }}"
+
+  - alias: Stop if child is already at the school zone
+    condition: template
+    value_template: >-
+      {{ not (
+        school_zone in (state_attr(child_entity, 'in_zones') or [])
+        or child_entity in (state_attr(school_zone, 'persons') or [])
+        or child_entity in (state_attr(school_zone, 'device_trackers') or [])
+        or (school_zone_state_match != '' and states(child_entity) == school_zone_state_match)
+      ) }}
+
+  - alias: Wait up to the configured grace delay for arrival or bypass
+    if:
+      - condition: template
+        value_template: "{{ (delay_minutes | int(0)) > 0 }}"
+    then:
+      - wait_template: >-
+          {{
+            school_zone in (state_attr(child_entity, 'in_zones') or [])
+            or child_entity in (state_attr(school_zone, 'persons') or [])
+            or child_entity in (state_attr(school_zone, 'device_trackers') or [])
+            or (school_zone_state_match != '' and states(child_entity) == school_zone_state_match)
+            or (bypass_list | select('is_state', 'on') | list | length > 0)
+          }}
+        timeout:
+          minutes: "{{ delay_minutes | int(0) }}"
+        continue_on_timeout: true
+
+  - alias: Re-check bypass after grace delay
+    condition: template
+    value_template: >-
+      {{ bypass_list | select('is_state', 'on') | list | length == 0 }}
+
+  - alias: Confirm child is still not at the school zone
+    condition: template
+    value_template: >-
+      {{ not (
+        school_zone in (state_attr(child_entity, 'in_zones') or [])
+        or child_entity in (state_attr(school_zone, 'persons') or [])
+        or child_entity in (state_attr(school_zone, 'device_trackers') or [])
+        or (school_zone_state_match != '' and states(child_entity) == school_zone_state_match)
+      ) }}
+
+  - alias: Capture current location and render alert text
+    variables:
+      child_location: "{{ states(child_entity) }}"
+      alert_title: !input notification_title
+      alert_message: !input notification_message
+
+  - alias: Send alert to configured notify entities
+    if:
+      - condition: template
+        value_template: "{{ notify_list | length > 0 }}"
+    then:
+      - action: notify.send_message
+        target:
+          entity_id: "{{ notify_list }}"
+        data:
+          title: "{{ alert_title }}"
+          message: "{{ alert_message }}"
+
+  - alias: Create persistent notification if enabled
+    if:
+      - condition: template
+        value_template: "{{ send_persistent_notification }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "{{ alert_title }}"
+          message: "{{ alert_message }}"
+          notification_id: "school_attendance_{{ child_entity | replace('.', '_') }}"
+
+  - alias: Run optional custom alert actions
+    choose:
+      - conditions:
+          - condition: template
+            value_template: "true"
+        sequence: !input custom_alert_actions
+
+  - alias: Optionally watch for late arrival and send confirmation
+    if:
+      - condition: template
+        value_template: "{{ notify_on_late_arrival }}"
+    then:
+      - wait_template: >-
+          {{
+            school_zone in (state_attr(child_entity, 'in_zones') or [])
+            or child_entity in (state_attr(school_zone, 'persons') or [])
+            or child_entity in (state_attr(school_zone, 'device_trackers') or [])
+            or (school_zone_state_match != '' and states(child_entity) == school_zone_state_match)
+          }}
+        timeout:
+          minutes: "{{ late_arrival_window_minutes | int(60) }}"
+        continue_on_timeout: false
+      - variables:
+          arrival_title: "{{ child_name }} arrived at school"
+          arrival_message: >-
+            {{ child_name }} arrived at {{ school_zone_name }} at
+            {{ now().strftime('%H:%M') }} (1st lesson: {{ first_lesson_summary }}
+            at {{ first_lesson_start }}).
+      - if:
+          - condition: template
+            value_template: "{{ notify_list | length > 0 }}"
+        then:
+          - action: notify.send_message
+            target:
+              entity_id: "{{ notify_list }}"
+            data:
+              title: "{{ arrival_title }}"
+              message: "{{ arrival_message }}"
+      - if:
+          - condition: template
+            value_template: "{{ send_persistent_notification }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: "{{ arrival_title }}"
+              message: "{{ arrival_message }}"
+              notification_id: "school_attendance_{{ child_entity | replace('.', '_') }}"

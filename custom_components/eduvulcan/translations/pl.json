@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Połącz z eduVULCAN",
+        "description": "Zaloguj się na https://eduvulcan.pl w przeglądarce, otwórz https://eduvulcan.pl/api/ap (strona wygląda na pustą, bo token jest w ukrytym polu), naciśnij Ctrl+U (Pokaż źródło strony), skopiuj wszystko (Ctrl+A, Ctrl+C) i wklej poniżej (lub wklej wygenerowany plik session.json).",
+        "data": {
+          "ap_payload": "Zawartość /api/ap (HTML/JSON) lub session.json",
+          "tenant_overrides": "Opcjonalne nadpisania hostów (JSON)"
+        }
+      },
+      "students": {
+        "title": "Wybierz uczniów",
+        "description": "Wybierz uczniów na tym koncie, których chcesz śledzić w Home Assistant.",
+        "data": {
+          "pupil_ids": "Uczniowie"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ponowne uwierzytelnienie eduVULCAN",
+        "description": "Sesja eduVULCAN wygasła. Zaloguj się na https://eduvulcan.pl, otwórz https://eduvulcan.pl/api/ap i wklej nową zawartość poniżej.",
+        "data": {
+          "ap_payload": "Zawartość /api/ap (HTML/JSON) lub session.json"
+        }
+      }
+    },
+    "error": {
+      "invalid_payload": "Nie udało się odczytać zawartości /api/ap ani session.json.",
+      "auth_failed": "Uwierzytelnienie lub rejestracja urządzenia nie powiodła się.",
+      "no_students": "Nie znaleziono żadnych uczniów na tym koncie.",
+      "cannot_connect": "Nie można połączyć się z eduVULCAN.",
+      "unknown": "Nieoczekiwany błąd."
+    },
+    "abort": {
+      "already_configured": "To konto eduVULCAN jest już skonfigurowane.",
+      "reauth_successful": "Ponowne uwierzytelnienie zakończyło się sukcesem."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje eduVULCAN",
+        "data": {
+          "scan_interval": "Interwał odświeżania (minuty)",
+          "lookahead_days": "Okno planu i sprawdzianów (dni)",
+          "homework_lookback_days": "Historia zadań domowych (dni wstecz, 0 ukrywa)",
+          "per_subject_sensors": "Twórz osobne sensory ocen dla przedmiotów (sekcja Diagnostyka)",
+          "fire_events": "Wysyłaj zdarzenia na szynę Home Assistant (eduvulcan_event)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "latest_grade": { "name": "Ostatnia ocena" },
+      "grades_count": { "name": "Liczba ocen" },
+      "subjects_average": { "name": "Średnia z przedmiotów" },
+      "next_lesson": { "name": "Następna lekcja" },
+      "unread_messages": { "name": "Nieprzeczytane wiadomości" },
+      "attendance_today": { "name": "Frekwencja dzisiaj" },
+      "lucky_number": { "name": "Szczęśliwy numerek" },
+      "student_info": { "name": "Informacje o uczniu" },
+      "upcoming_exams": { "name": "Nadchodzące sprawdziany" },
+      "subject_grades": { "name": "Oceny {subject}" },
+      "subject_average": { "name": "Średnia {subject}" }
+    },
+    "calendar": {
+      "timetable": { "name": "Plan lekcji" },
+      "exams": { "name": "Sprawdziany" }
+    },
+    "todo": {
+      "homework": { "name": "Zadania domowe" }
+    }
+  }
+}
