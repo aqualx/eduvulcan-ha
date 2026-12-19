@@ -63,20 +63,56 @@ It displays a compact **Smart Briefing Strip** (showing `person.*` location stat
 - **Info**: Term progress, attendance/grade streaks, Latest Grade, and total Grades count.
 
 ### Screenshots
-| Grades & Averages | Grade Trends | Subject Comparison |
-| :---: | :---: | :---: |
-| ![Grades](docs/screenshots/grades.png) | ![Grade Trends](docs/screenshots/grades_2.png) | ![Subject Comparison](docs/screenshots/grades_3.png) |
-| Weighted & overall subject averages, expandable grade lists, and predicted/final term grades. | Monthly/weekly grade trend chart and cumulative GPA history over the term. | Side-by-side subject comparison bars highlighting the strongest subjects. |
 
-| Schedule & Lesson Changes | Exams | Homework |
-| :---: | :---: | :---: |
-| ![Schedule](docs/screenshots/schedule.png) | ![Exams](docs/screenshots/exams.png) | ![Homework](docs/screenshots/homework.png) |
-| Merged daily timetable with room numbers, teacher names, and `Canceled` / `Added` / `Sub` badges. | Upcoming exams and quizzes with color-coded type badges and calendar link. | Pending and completed homework assignments synced with Home Assistant's To-Do list. |
+#### Grades & Averages
+Weighted & overall subject averages, expandable grade lists, and predicted/final term grades.
 
-| Messages | Attendance | Log & Info |
-| :---: | :---: | :---: |
-| ![Messages](docs/screenshots/messages.png) | ![Attendance](docs/screenshots/attendance.png) | ![Log](docs/screenshots/log.png) ![Info](docs/screenshots/info.png) |
-| Newest-first inbox with unread indicators and expandable message bodies. | 30-day attendance rate gauge, today's lesson topics, and unjustified absences. | Recent school data updates (**Log**) and term progress, streaks, and grade summary (**Info**). |
+![Grades & Averages](docs/screenshots/grades.png)
+
+#### Grade Trends
+Monthly/weekly grade trend chart and cumulative GPA history over the term.
+
+![Grade Trends](docs/screenshots/grades_2.png)
+
+#### Subject Comparison
+Side-by-side subject comparison bars highlighting the strongest subjects.
+
+![Subject Comparison](docs/screenshots/grades_3.png)
+
+#### Schedule & Lesson Changes
+Merged daily timetable with room numbers, teacher names, and `Canceled` / `Added` / `Sub` badges.
+
+![Schedule & Lesson Changes](docs/screenshots/schedule.png)
+
+#### Exams
+Upcoming exams and quizzes with color-coded type badges and calendar link.
+
+![Exams](docs/screenshots/exams.png)
+
+#### Homework
+Pending and completed homework assignments synced with Home Assistant's To-Do list.
+
+![Homework](docs/screenshots/homework.png)
+
+#### Messages
+Newest-first inbox with unread indicators and expandable message bodies.
+
+![Messages](docs/screenshots/messages.png)
+
+#### Attendance
+30-day attendance rate gauge, today's lesson topics, and unjustified absences.
+
+![Attendance](docs/screenshots/attendance.png)
+
+#### Log
+Recent school data updates across the student's profile.
+
+![Log](docs/screenshots/log.png)
+
+#### Info
+Term progress, attendance/grade streaks, Latest Grade, and total grades summary.
+
+![Info](docs/screenshots/info.png)
 
 ### Blueprints
 - **[Child School Attendance Alert (First Lesson Check)](blueprints/automation/school_attendance_alert/school_attendance_alert.yaml)**: Monitors the student's timetable calendar, finds the first non-canceled lesson of the day, waits a configurable grace delay, and alerts if the child (`person.*` / `device_tracker.*`) is not in the school zone. Supports sick-day/holiday bypass switches, persistent notifications, custom alert actions, and late-arrival confirmation.
