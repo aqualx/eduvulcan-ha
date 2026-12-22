@@ -8,14 +8,14 @@ Native Home Assistant custom integration for **eduVULCAN** (UONET+ mobile API), 
 
 - **UI Setup & Re-authentication**: Paste your one-time payload from `https://eduvulcan.pl/api/ap` (or a pre-generated `session.json`). Tokens refresh automatically thereafter.
 - **Per-Student Devices**: Each selected student becomes a Home Assistant device (with school/class model, API version, pupil number, and portal link) exposing:
-  - **Calendars**: `Timetable` (merging canceled & substituted lessons with reasons/notes) and `Exams`
+  - **Calendars**: `Timetable` (merging canceled, substituted, and additional classes plus all-day holidays, trips, and user events) and `Exams`
   - **To-Do List**: `Homework`
-  - **Sensors**: `Latest Grade`, `Grades Count` (with weighted average, monthly/weekly trends, official averages, and predicted/final term grades), `Next Lesson` (skipping canceled lessons), `Unread Messages` (sorted newest-first with message content), `Attendance Today` (with 30-day attendance rate, today's lesson topics, and unjustified absences), `Upcoming Exams`, `Lucky Number` (if supported by your tenant), `Student Info` (diagnostic school/class/educator metadata), and optional per-subject grade sensors
+  - **Sensors**: `Latest Grade`, `Grades Count` (with weighted average, monthly/weekly trends, official averages, and predicted/final term grades), `Next Lesson` (skipping canceled and all-day items), `Unread Messages` (sorted newest-first with message content), `Attendance Today` (with 30-day attendance rate, today's lesson topics, and unjustified absences), `Upcoming Exams`, `Lucky Number` (if supported by your tenant), `Student Info` (diagnostic school/class/educator metadata), and optional per-subject grade sensors
 - **Event Bus**: Fires `eduvulcan_event` on `grade_added`, `message_received`, `schedule_changed`, `exam_added`, `homework_added`, and `absence_recorded` for automations.
 - **Mobile-First Lovelace Card (`custom:eduvulcan-card`)**:
   - **Smart Briefing Strip**: Compact top bar showing `person.*` location status (`At School` / `Home` / `Away`) and the most relevant highlight (next lesson with room number, unread messages, pending homework, or latest grade).
   - **Rich Grade Analytics**: Weighted & overall subject averages, monthly/weekly grade trend charts, cumulative GPA history, subject comparison bars, and predicted/final term grades.
-  - **Interactive Schedule & Homework**: Merged lesson slots with `Canceled` / `Added` / `Sub` badges, room numbers, teacher names, and direct links to Home Assistant's Calendar and To-Do views.
+  - **Interactive Schedule & Homework**: Merged lesson slots with `Canceled` / `Added` / `Sub` / `Additional` badges, dedicated all-day event rows (`Holiday` / `Trip` / `Event`), room numbers, teacher names, and direct links to Home Assistant's Calendar and To-Do views.
   - **Multi-Language & Customizable**: Full English and Polish UI, visual card editor, and configurable colors for lesson changes and exam types.
 
 Event payloads include `pupil_id`, `student_key` (tenant-scoped), and `config_entry_id` so automations can distinguish pupils with matching numeric IDs. Entity and device registry IDs are migrated on setup where possible; shared legacy devices may need manual cleanup.
@@ -54,7 +54,7 @@ type: custom:eduvulcan-card
 
 It displays a compact **Smart Briefing Strip** (showing `person.*` location status and the next lesson with room number, or unread messages / homework / latest grade) plus 8 tabs. Highlights and individual subjects are expandable:
 - **Grades**: Weighted average gauge, monthly/weekly trend chart, official averages, predicted/final term grades, and clickable subject links.
-- **Schedule**: Upcoming lessons merged into one row per time slot, with color-coded `Canceled` / `Added` / `Sub` badges, `Replaces: ...` details, groups/events, and a link to `/calendar`.
+- **Schedule**: Upcoming lessons merged into one row per time slot, with color-coded `Canceled` / `Added` / `Sub` / `Additional` badges, top-of-day all-day rows (`Holiday` / `Trip` / `Event`), `Replaces: ...` details, groups/events, and a link to `/calendar`.
 - **Exams**: Upcoming exams/quizzes with color-coded type badges (configurable per exam type) and a link to `/calendar`.
 - **Homework**: Pending and completed assignments with a link to `/todo`.
 - **Messages**: Sorted newest-first with expandable message bodies and `Withdrawn` badges.
