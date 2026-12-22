@@ -167,4 +167,14 @@ test("schedule panel renders all-day events and additional classes", () => {
   assert.match(plHtml, /Cały dzień/);
   assert.match(plHtml, /Wolne/);
   assert.match(plHtml, /Dodatkowe/);
+
+  const ukHtml = card._renderSchedulePanel(nextLessonState, "uk");
+  assert.match(ukHtml, /Весь день/);
+  assert.match(ukHtml, /Вихідний/);
+  assert.match(ukHtml, /Додаткові/);
+
+  const ruHtml = card._renderSchedulePanel(nextLessonState, "ru");
+  assert.match(ruHtml, /Весь день/);
+  assert.match(ruHtml, /Выходной/);
+  assert.match(ruHtml, /Дополнительные/);
 });

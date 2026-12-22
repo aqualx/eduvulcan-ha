@@ -12,10 +12,7 @@ from homeassistant.util import dt as dt_util
 from . import EduVulcanConfigEntry
 from .coordinator import EduVulcanDataUpdateCoordinator
 from .entity import EduVulcanEntity
-
-
-def _is_pl(coordinator: EduVulcanDataUpdateCoordinator) -> bool:
-    return (getattr(coordinator.hass.config, "language", "") or "").lower().startswith("pl")
+from .i18n import get_lang, tr
 
 
 def _combine_local(date_str: str, time_str: str) -> datetime | None:
@@ -67,7 +64,7 @@ class EduVulcanTimetableCalendar(EduVulcanEntity, CalendarEntity):
         snap = self.snapshot
         if snap is None:
             return []
-        is_pl = _is_pl(self.coordinator)
+        lang = get_lang(self.coordinator)
         events: list[CalendarEvent] = []
         for lesson in snap.schedule:
             is_all_day = bool(getattr(lesson, "is_all_day", False)) or (
@@ -90,24 +87,22 @@ class EduVulcanTimetableCalendar(EduVulcanEntity, CalendarEntity):
                 ev_start = start
                 ev_end = end
 
-            default_title = (
-                ("Wydarzenie" if is_pl else "Event")
-                if is_all_day
-                else ("Lekcja" if is_pl else "Lesson")
-            )
+            default_title = tr(lang, "event") if is_all_day else tr(lang, "lesson")
             summary = lesson.subject_name or lesson.event or default_title
             if lesson.is_canceled:
-                summary = f"[{'Odwołane' if is_pl else 'Canceled'}] {summary}"
+                summary = f"[{tr(lang, 'canceled')}] {summary}"
             elif lesson.is_added:
-                summary = f"[{'Dodane' if is_pl else 'Added'}] {summary}"
+                summary = f"[{tr(lang, 'added')}] {summary}"
             elif lesson.is_class_absence:
-                summary = f"[{'Zastąpione' if is_pl else 'Replaced'}] {summary}"
+                summary = f"[{tr(lang, 'replaced')}] {summary}"
             elif lesson.is_substitution:
-                summary = f"[{'Zastępstwo' if is_pl else 'Sub'}] {summary}"
+                summary = f"[{tr(lang, 'sub')}] {summary}"
             elif is_extra:
-                summary = f"[{'Dodatkowe' if is_pl else 'Additional'}] {summary}"
-            elif event_kind == "trip" and not summary.lower().startswith(("wycieczka", "trip")):
-                summary = f"[{'Wycieczka' if is_pl else 'Trip'}] {summary}"
+                summary = f"[{tr(lang, 'additional')}] {summary}"
+            elif event_kind == "trip" and not summary.lower().startswith(
+                ("wycieczka", "trip", "екскурсія", "экскурсия")
+            ):
+                summary = f"[{tr(lang, 'trip')}] {summary}"
 
             orig_parts = [
                 p
@@ -115,7 +110,7 @@ class EduVulcanTimetableCalendar(EduVulcanEntity, CalendarEntity):
                     lesson.original_subject_name,
                     lesson.original_teacher_name,
                     (
-                        f"{'Sala' if is_pl else 'Room'} {lesson.original_room_code}"
+                        f"{tr(lang, 'room')} {lesson.original_room_code}"
                         if lesson.original_room_code
                         else ""
                     ),
@@ -123,7 +118,7 @@ class EduVulcanTimetableCalendar(EduVulcanEntity, CalendarEntity):
                 if p
             ]
             replaces_str = (
-                f"{'Zamiast' if is_pl else 'Replaces'}: {', '.join(orig_parts)}"
+                f"{tr(lang, 'replaces')}: {', '.join(orig_parts)}"
                 if orig_parts
                 else ""
             )
@@ -196,7 +191,7 @@ class EduVulcanExamsCalendar(EduVulcanEntity, CalendarEntity):
         snap = self.snapshot
         if snap is None:
             return []
-        is_pl = _is_pl(self.coordinator)
+        lang = get_lang(self.coordinator)
         events: list[CalendarEvent] = []
         for exam in snap.exams:
             day = _parse_date(exam.deadline_at)
@@ -207,7 +202,7 @@ class EduVulcanExamsCalendar(EduVulcanEntity, CalendarEntity):
                 CalendarEvent(
                     start=day,
                     end=day,
-                    summary=summary or ("Sprawdzian" if is_pl else "Exam"),
+                    summary=summary or tr(lang, "exam"),
                     description=exam.content or None,
                 )
             )

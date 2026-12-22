@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Підключити eduVULCAN",
+        "description": "Увійдіть на {login_url} у браузері, відкрийте {api_url} (сторінка виглядатиме порожньою, бо токен міститься у прихованому полі), натисніть Ctrl+U (Переглянути код сторінки), скопіюйте все (Ctrl+A, Ctrl+C) і вставте нижче (або вставте заздалегідь згенерований session.json).",
+        "data": {
+          "ap_payload": "Вміст /api/ap (HTML/JSON) або session.json",
+          "tenant_overrides": "Необов'язкові перевизначення хостів (JSON)"
+        }
+      },
+      "students": {
+        "title": "Виберіть учнів",
+        "description": "Виберіть учнів цього облікового запису для відстеження в Home Assistant.",
+        "data": {
+          "pupil_ids": "Учні"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Повторна автентифікація eduVULCAN",
+        "description": "Термін дії сесії eduVULCAN минув. Увійдіть на {login_url}, відкрийте {api_url} і вставте новий вміст нижче.",
+        "data": {
+          "ap_payload": "Вміст /api/ap (HTML/JSON) або session.json"
+        }
+      }
+    },
+    "error": {
+      "invalid_payload": "Не вдалося розпізнати вміст /api/ap або session.json.",
+      "auth_failed": "Помилка автентифікації або реєстрації пристрою.",
+      "no_students": "У цьому обліковому записі не знайдено жодного учня.",
+      "cannot_connect": "Не вдалося підключитися до eduVULCAN.",
+      "unknown": "Несподівана помилка."
+    },
+    "abort": {
+      "already_configured": "Цей обліковий запис eduVULCAN уже налаштовано.",
+      "reauth_successful": "Повторна автентифікація успішна."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Параметри eduVULCAN",
+        "data": {
+          "scan_interval": "Інтервал опитування (хвилини)",
+          "lookahead_days": "Горизонт розкладу та контрольних (дні)",
+          "homework_lookback_days": "Історія домашніх завдань (днів назад, 0 — приховати)",
+          "per_subject_sensors": "Створювати окремі сенсори оцінок для предметів (розділ Діагностика)",
+          "fire_events": "Надсилати події на шину Home Assistant (eduvulcan_event)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "latest_grade": { "name": "Остання оцінка" },
+      "grades_count": { "name": "Кількість оцінок" },
+      "subjects_average": { "name": "Середній бал із предметів" },
+      "next_lesson": { "name": "Наступний урок" },
+      "unread_messages": { "name": "Непрочитані повідомлення" },
+      "attendance_today": { "name": "Відвідуваність сьогодні" },
+      "lucky_number": { "name": "Щасливий номер" },
+      "student_info": { "name": "Інформація про учня" },
+      "upcoming_exams": { "name": "Майбутні контрольні" },
+      "subject_grades": { "name": "Оцінки {subject}" },
+      "subject_average": { "name": "Середній бал {subject}" }
+    },
+    "calendar": {
+      "timetable": { "name": "Розклад уроків" },
+      "exams": { "name": "Контрольні" }
+    },
+    "todo": {
+      "homework": { "name": "Домашні завдання" }
+    }
+  }
+}

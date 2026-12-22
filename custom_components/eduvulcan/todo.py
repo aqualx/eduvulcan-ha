@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from . import EduVulcanConfigEntry
 from .coordinator import EduVulcanDataUpdateCoordinator
 from .entity import EduVulcanEntity
+from .i18n import get_lang, tr
 
 
 async def async_setup_entry(
@@ -38,9 +39,7 @@ class EduVulcanHomeworkTodoList(EduVulcanEntity, TodoListEntity):
         snap = self.snapshot
         if snap is None:
             return None
-        is_pl = (
-            getattr(self.coordinator.hass.config, "language", "") or ""
-        ).lower().startswith("pl")
+        lang = get_lang(self.coordinator)
         today = dt_util.now().date()
         items: list[TodoItem] = []
         for hw in snap.homework:
@@ -58,7 +57,7 @@ class EduVulcanHomeworkTodoList(EduVulcanEntity, TodoListEntity):
             summary = (
                 f"{hw.subject_name}: {hw.content}"
                 if hw.subject_name and hw.content
-                else (hw.content or hw.subject_name or ("Zadanie domowe" if is_pl else "Homework"))
+                else (hw.content or hw.subject_name or tr(lang, "homework"))
             )
             items.append(
                 TodoItem(

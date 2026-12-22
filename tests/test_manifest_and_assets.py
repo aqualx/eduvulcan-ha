@@ -67,14 +67,16 @@ def _assert_translation_parity(ref: dict, target: dict, path: str = "") -> None:
 def test_strings_and_translations_valid_json():
     strings = json.loads((COMP / "strings.json").read_text(encoding="utf-8"))
     en = json.loads((COMP / "translations" / "en.json").read_text(encoding="utf-8"))
-    pl = json.loads((COMP / "translations" / "pl.json").read_text(encoding="utf-8"))
-
     assert strings == en
-    _assert_translation_parity(strings, pl)
+
+    for lang in ("pl", "uk", "ru"):
+        tr_data = json.loads((COMP / "translations" / f"{lang}.json").read_text(encoding="utf-8"))
+        _assert_translation_parity(strings, tr_data)
+        assert "subject_grades" in tr_data["entity"]["sensor"]
+        assert "subject_average" in tr_data["entity"]["sensor"]
+
     assert "subject_grades" in strings["entity"]["sensor"]
     assert "subject_average" in strings["entity"]["sensor"]
-    assert "subject_grades" in pl["entity"]["sensor"]
-    assert "subject_average" in pl["entity"]["sensor"]
 
 
 def test_all_python_files_compile():
@@ -94,4 +96,6 @@ def test_lovelace_card_asset_present():
     assert "msg-body" in content
     assert "STRINGS" in content
     assert "pl:" in content
+    assert "uk:" in content
+    assert "ru:" in content
     assert "Liczba ocen" in content

@@ -24,6 +24,7 @@ from . import EduVulcanConfigEntry
 from .const import CONF_PER_SUBJECT_SENSORS, DEFAULT_PER_SUBJECT_SENSORS
 from .coordinator import EduVulcanDataUpdateCoordinator, StudentSnapshot
 from .entity import EduVulcanEntity
+from .i18n import get_lang, tr
 
 
 def _parse_lesson_start(date_at: str, start_time: str) -> datetime | None:
@@ -560,7 +561,7 @@ def _attendance_today_attrs(snap: StudentSnapshot) -> dict[str, Any]:
     }
 
 
-def _student_info_attrs(snap: StudentSnapshot, *, is_pl: bool = False) -> dict[str, Any]:
+def _student_info_attrs(snap: StudentSnapshot, *, lang: str = "en") -> dict[str, Any]:
     s = snap.student
     attrs: dict[str, Any] = {
         "pupil_id": s.pupil_id,
@@ -604,7 +605,7 @@ def _student_info_attrs(snap: StudentSnapshot, *, is_pl: bool = False) -> dict[s
                     "timestamp": ts,
                     "kind": "message",
                     "tab": "messages",
-                    "title": m.subject or ("Wiadomość" if is_pl else "Message"),
+                    "title": m.subject or tr(lang, "message"),
                     "detail": m.sender_name or "",
                 }
             )
@@ -612,21 +613,21 @@ def _student_info_attrs(snap: StudentSnapshot, *, is_pl: bool = False) -> dict[s
     for l in snap.schedule:
         if (l.is_canceled or l.is_added or l.is_substitution or l.is_class_absence) and (l.date_at or "")[:10] >= cutoff:
             tag = (
-                ("Odwołane" if is_pl else "Canceled")
+                tr(lang, "canceled")
                 if l.is_canceled
                 else (
-                    ("Dodane" if is_pl else "Added")
+                    tr(lang, "added")
                     if l.is_added
                     else (
-                        ("Zastąpione" if is_pl else "Replaced")
+                        tr(lang, "replaced")
                         if l.is_class_absence
-                        else ("Zastępstwo" if is_pl else "Sub")
+                        else tr(lang, "sub")
                     )
                 )
             )
             reason = l.change_reason if l.change_reason != l.subject_name else ""
             note = l.change_note if l.change_note != l.subject_name else ""
-            replaces_prefix = "Zamiast:" if is_pl else "Replaces"
+            replaces_prefix = f"{tr(lang, 'replaces')}:" if lang != "en" else tr(lang, "replaces")
             detail = reason or note or (
                 f"{replaces_prefix} {l.original_subject_name}" if l.original_subject_name else ""
             )
@@ -647,9 +648,9 @@ def _student_info_attrs(snap: StudentSnapshot, *, is_pl: bool = False) -> dict[s
                     "timestamp": f"{a.day_at[:10]} {a.start_time or '00:00'}",
                     "kind": "attendance",
                     "tab": "attendance",
-                    "title": f"{a.presence_name or ('Nieobecność' if is_pl else 'Absence')}: {a.subject_name}",
+                    "title": f"{a.presence_name or tr(lang, 'absence')}: {a.subject_name}",
                     "detail": (
-                        f"{'Lekcja' if is_pl else 'Lesson'} {a.lesson_number}"
+                        f"{tr(lang, 'lesson')} {a.lesson_number}"
                         if a.lesson_number
                         else ""
                     ),
@@ -664,9 +665,9 @@ def _student_info_attrs(snap: StudentSnapshot, *, is_pl: bool = False) -> dict[s
                     "timestamp": ts,
                     "kind": "exam",
                     "tab": "exams",
-                    "title": f"{e.exam_type or ('Sprawdzian' if is_pl else 'Exam')}: {e.subject_name}",
+                    "title": f"{e.exam_type or tr(lang, 'exam')}: {e.subject_name}",
                     "detail": (
-                        f"{'Termin' if is_pl else 'Due'} {e.deadline_at[:10]}"
+                        f"{tr(lang, 'due')} {e.deadline_at[:10]}"
                         if e.deadline_at
                         else e.content
                     ),
@@ -681,7 +682,7 @@ def _student_info_attrs(snap: StudentSnapshot, *, is_pl: bool = False) -> dict[s
                     "timestamp": ts,
                     "kind": "homework",
                     "tab": "homework",
-                    "title": f"{'Zadanie domowe' if is_pl else 'Homework'}: {h.subject_name}",
+                    "title": f"{tr(lang, 'homework')}: {h.subject_name}",
                     "detail": (h.content or "")[:80],
                 }
             )
@@ -888,10 +889,7 @@ class EduVulcanSensor(EduVulcanEntity, SensorEntity):
         if snap is None or self.entity_description.attrs_fn is None:
             return None
         if self.entity_description.key == "student_info":
-            is_pl = (
-                getattr(self.coordinator.hass.config, "language", "") or ""
-            ).lower().startswith("pl")
-            return _student_info_attrs(snap, is_pl=is_pl)
+            return _student_info_attrs(snap, lang=get_lang(self.coordinator))
         return self.entity_description.attrs_fn(snap)
 
 
