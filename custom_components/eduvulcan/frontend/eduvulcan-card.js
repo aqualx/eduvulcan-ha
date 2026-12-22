@@ -123,6 +123,11 @@ const STRINGS = {
     tag_added: "Added",
     tag_replaced: "Replaced",
     tag_sub: "Sub",
+    tag_extra: "Additional",
+    tag_all_day: "All day",
+    tag_holiday: "Holiday",
+    tag_trip: "Trip",
+    tag_event: "Event",
     room_prefix: "Room",
     replaces_prefix: "Replaces:",
     also_prefix: "Also:",
@@ -260,6 +265,11 @@ const STRINGS = {
     tag_added: "Dodane",
     tag_replaced: "Zastąpione",
     tag_sub: "Zastępstwo",
+    tag_extra: "Dodatkowe",
+    tag_all_day: "Cały dzień",
+    tag_holiday: "Wolne",
+    tag_trip: "Wycieczka",
+    tag_event: "Wydarzenie",
     room_prefix: "Sala",
     replaces_prefix: "Zamiast:",
     also_prefix: "Również:",
@@ -956,8 +966,41 @@ class EduVulcanCard extends HTMLElement {
 
     const groups = Array.from(byDate.entries())
       .map(([day, dayLessons]) => {
+        const allDayLessons = dayLessons.filter(
+          (l) => l.is_all_day || (!l.start_time && !l.end_time)
+        );
+        const timedLessons = dayLessons.filter(
+          (l) => !l.is_all_day && (l.start_time || l.end_time)
+        );
+
+        const allDayRows = allDayLessons
+          .map((ev) => {
+            const kind = ev.event_kind || "";
+            const kindTag =
+              kind === "vacation"
+                ? `<span class="tag tag-info">${esc(t(lang, "tag_holiday"))}</span>`
+                : kind === "trip"
+                  ? `<span class="tag tag-info">${esc(t(lang, "tag_trip"))}</span>`
+                  : ev.is_extra
+                    ? `<span class="tag tag-extra">${esc(t(lang, "tag_extra"))}</span>`
+                    : `<span class="tag tag-info">${esc(t(lang, "tag_event"))}</span>`;
+            const evDetail = ev.event && ev.event !== ev.subject ? ev.event : "";
+            const metaParts = [ev.teacher, evDetail, ev.change_reason, ev.change_note]
+              .filter((p) => p && p !== ev.subject)
+              .map(esc);
+            return `
+              <li class="row all-day">
+                <span class="time">${esc(t(lang, "tag_all_day"))}</span>
+                <div class="row-main">
+                  <span class="row-title"><span class="subject-text">${esc(ev.subject || ev.event || t(lang, "tag_event"))}</span> ${kindTag}</span>
+                  ${metaParts.length ? `<span class="meta">${metaParts.join(" • ")}</span>` : ""}
+                </div>
+              </li>`;
+          })
+          .join("");
+
         const bySlot = new Map();
-        for (const l of dayLessons) {
+        for (const l of timedLessons) {
           const slotKey = `${l.start_time || ""}|${l.end_time || ""}`;
           if (!bySlot.has(slotKey)) bySlot.set(slotKey, []);
           bySlot.get(slotKey).push(l);
@@ -980,14 +1023,25 @@ class EduVulcanCard extends HTMLElement {
                   ? `<span class="tag tag-warn">${esc(t(lang, "tag_replaced"))}</span>`
                   : primary.is_substitution
                     ? `<span class="tag tag-warn">${esc(t(lang, "tag_sub"))}</span>`
-                    : "";
+                    : primary.is_extra
+                      ? `<span class="tag tag-extra">${esc(t(lang, "tag_extra"))}</span>`
+                      : primary.event_kind === "trip"
+                        ? `<span class="tag tag-info">${esc(t(lang, "tag_trip"))}</span>`
+                        : "";
+            const extraBadge =
+              primary.is_extra &&
+              (primary.is_canceled || primary.is_added || primary.is_class_absence || primary.is_substitution)
+                ? ` <span class="tag tag-extra">${esc(t(lang, "tag_extra"))}</span>`
+                : "";
             const rowCls = primary.is_canceled
               ? "canceled"
               : primary.is_added
                 ? "added"
                 : primary.is_class_absence || primary.is_substitution
                   ? "sub"
-                  : "";
+                  : primary.is_extra
+                    ? "extra"
+                    : "";
 
             const roomPrefix = t(lang, "room_prefix");
             const roomTag = primary.room
@@ -1040,7 +1094,7 @@ class EduVulcanCard extends HTMLElement {
               <li class="row ${rowCls}">
                 <span class="time">${esc(primary.start_time)}–${esc(primary.end_time)}</span>
                 <div class="row-main">
-                  <span class="row-title"><span class="subject-text">${esc(primary.subject)}</span> ${roomTag} ${badge}</span>
+                  <span class="row-title"><span class="subject-text">${esc(primary.subject)}</span> ${roomTag} ${badge}${extraBadge}</span>
                   ${metaParts.length ? `<span class="meta">${metaParts.join(" • ")}</span>` : ""}
                 </div>
               </li>`;
@@ -1049,7 +1103,7 @@ class EduVulcanCard extends HTMLElement {
         return `
           <section class="subject-group">
             <h3 class="subject-title">${esc(formatShortDate(day, lang) || day)}</h3>
-            <ul class="list">${rows}</ul>
+            <ul class="list">${allDayRows}${rows}</ul>
           </section>`;
       })
       .join("");
@@ -1981,6 +2035,14 @@ class EduVulcanCard extends HTMLElement {
           border-left: 3px solid var(--ev-sub);
           background: color-mix(in srgb, var(--ev-sub) 12%, var(--ev-surface));
         }
+        .row.extra {
+          border-left: 3px solid #0d9488;
+          background: color-mix(in srgb, #0d9488 10%, var(--ev-surface));
+        }
+        .row.all-day {
+          border-left: 3px solid var(--ev-accent);
+          background: color-mix(in srgb, var(--ev-accent) 12%, var(--ev-surface));
+        }
         .tag.tag-danger {
           background: var(--ev-canceled);
         }
@@ -1989,6 +2051,12 @@ class EduVulcanCard extends HTMLElement {
         }
         .tag.tag-warn {
           background: var(--ev-sub);
+        }
+        .tag.tag-extra {
+          background: #0d9488;
+        }
+        .tag.tag-info {
+          background: var(--ev-accent);
         }
         .tag.tag-room {
           background: var(--ev-border);

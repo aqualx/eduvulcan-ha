@@ -371,3 +371,223 @@ def test_registry_migration_does_not_rewrite_a_shared_legacy_device(integration,
     )
 
     registry.async_update_device.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_coordinator_merges_additional_classes_and_all_day_events(integration, monkeypatch):
+    from eduvulcan import ScheduleExtra, Vacation
+
+    _package, module, identity, _failure, util = integration
+    students = [student("one")]
+
+    class RootClient:
+        async def ensure_valid_tokens(self):
+            return Session(students)
+
+        async def get_students(self, refresh=False):
+            return students
+
+    class StudentClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def empty(self, *_args):
+            return []
+
+        get_grades = empty
+        get_schedule = empty
+        get_schedule_changes = empty
+        get_homework = empty
+        get_exams = empty
+        get_attendance = empty
+        get_messages = empty
+        get_grades_summary = empty
+        get_grades_average = empty
+        get_trips = empty
+        get_user_events = empty
+
+        async def get_lucky_number(self, *_args):
+            return None
+
+        async def get_schedule_extra(self, *_args):
+            return [
+                ScheduleExtra.from_hebe(
+                    {
+                        "Id": 901,
+                        "ScheduleExtraId": 901,
+                        "DateAt": "2026-12-10",
+                        "ExtraDescription": "Kółko robotyki",
+                        "ScheduleDescription": "Zajęcia dodatkowe",
+                        "SchedulePupilDescription": "Kółko robotyki",
+                        "Teacher": {"DisplayName": "Teacher Extra"},
+                        "TimeSlot": {"Start": "15:00", "End": "15:45", "Display": "15:00-15:45", "Position": 9},
+                        "Room": {"Code": "202"},
+                    }
+                )
+            ]
+
+        async def get_vacations(self, *_args):
+            return [
+                Vacation.from_hebe(
+                    {
+                        "Id": 902,
+                        "Name": "Dzień wolny",
+                        "From": "2026-12-11",
+                        "To": "2026-12-11",
+                    }
+                )
+            ]
+
+    monkeypatch.setattr(module, "EduVulcanClient", StudentClient)
+    hass = SimpleNamespace(config=SimpleNamespace(components=set()))
+    entry = SimpleNamespace(entry_id="entry", data={}, options={})
+    coordinator = module.EduVulcanDataUpdateCoordinator(hass, entry, RootClient())
+    coordinator._emit_bus_events = Mock()
+    coordinator._import_historical_statistics = Mock()
+
+    snapshots = await coordinator._async_update_data()
+    snap = snapshots[identity.student_key(students[0])]
+    assert len(snap.schedule) == 2
+    assert snap.schedule[0].subject_name == "Kółko robotyki"
+    assert snap.schedule[0].is_extra is True
+    assert snap.schedule[1].subject_name == "Dzień wolny"
+    assert snap.schedule[1].is_all_day is True
+    assert snap.schedule[1].event_kind == "vacation"
+
+
+@pytest.mark.asyncio
+async def test_calendar_and_next_lesson_handle_all_day_and_extra_classes(integration, monkeypatch):
+    from eduvulcan import Lesson
+
+    _package, module, identity, _failure, util = integration
+    util.dt.get_default_time_zone = lambda: timezone.utc
+    util.dt.now = lambda: datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc)
+
+    calendar_mod = ModuleType("homeassistant.components.calendar")
+
+    @dataclass
+    class CalendarEvent:
+        start: date | datetime
+        end: date | datetime
+        summary: str
+        location: str | None = None
+        description: str | None = None
+
+    class CalendarEntity:
+        pass
+
+    calendar_mod.CalendarEntity = CalendarEntity
+    calendar_mod.CalendarEvent = CalendarEvent
+    monkeypatch.setitem(sys.modules, "homeassistant.components.calendar", calendar_mod)
+
+    sensor_mod = ModuleType("homeassistant.components.sensor")
+
+    @dataclass(frozen=True, kw_only=True)
+    class SensorEntityDescription:
+        key: str = ""
+        icon: str | None = None
+        state_class: str | None = None
+        suggested_display_precision: int | None = None
+        entity_category: str | None = None
+
+    sensor_mod.SensorEntity = object
+    sensor_mod.SensorEntityDescription = SensorEntityDescription
+    sensor_mod.SensorStateClass = SimpleNamespace(MEASUREMENT="measurement")
+    monkeypatch.setitem(sys.modules, "homeassistant.components.sensor", sensor_mod)
+    sys.modules["homeassistant.const"].EntityCategory = SimpleNamespace(DIAGNOSTIC="diagnostic")
+    monkeypatch.setitem(
+        sys.modules,
+        "homeassistant.helpers.entity_platform",
+        ModuleType("homeassistant.helpers.entity_platform"),
+    )
+    sys.modules["homeassistant.helpers.entity_platform"].AddEntitiesCallback = object
+    monkeypatch.setitem(
+        sys.modules,
+        "homeassistant.helpers.update_coordinator",
+        SimpleNamespace(
+            DataUpdateCoordinator=sys.modules["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator,
+            UpdateFailed=sys.modules["homeassistant.helpers.update_coordinator"].UpdateFailed,
+            CoordinatorEntity=type("CoordinatorEntity", (), {
+                "__class_getitem__": classmethod(lambda cls, _item: cls),
+                "__init__": lambda self, coordinator: setattr(self, "coordinator", coordinator),
+            }),
+        ),
+    )
+    sys.modules["homeassistant.helpers.device_registry"].DeviceInfo = dict
+    sys.modules["homeassistant.helpers.device_registry"].DeviceEntryType = SimpleNamespace(SERVICE="service")
+
+    cal_impl = importlib.import_module("_eduvulcan_test.calendar")
+    sensor_impl = importlib.import_module("_eduvulcan_test.sensor")
+
+    pupil = student("one")
+    pupil.first_name = "Test"
+    pupil.last_name = "Pupil"
+    pupil.constituent_short = "SP1"
+    pupil.unit_name = "School"
+    pupil.class_name = "4a"
+    pupil.portal_url = None
+    pupil.api_version = "1.0"
+    pupil.pupil_number = None
+    key = identity.student_key(pupil)
+    snap = module.StudentSnapshot(
+        student=pupil,
+        schedule=[
+            Lesson(
+                id=1,
+                date_at="2026-12-22",
+                start_time="",
+                end_time="",
+                time_slot_display="",
+                position=0,
+                subject_name="Zimowa przerwa",
+                room_code="",
+                teacher_name="",
+                class_name="",
+                is_substitution=False,
+                change=None,
+                is_all_day=True,
+                event_kind="vacation",
+            ),
+            Lesson(
+                id=2,
+                date_at="2026-12-22",
+                start_time="14:40",
+                end_time="15:25",
+                time_slot_display="14:40-15:25",
+                position=8,
+                subject_name="Kółko szachowe",
+                room_code="105",
+                teacher_name="Teacher Extra",
+                class_name="",
+                is_substitution=False,
+                change=None,
+                is_extra=True,
+                event_kind="extra",
+            ),
+        ],
+    )
+
+    coordinator = SimpleNamespace(
+        hass=SimpleNamespace(config=SimpleNamespace(language="en")),
+        config_entry=SimpleNamespace(entry_id="entry"),
+        data={key: snap},
+    )
+    cal = cal_impl.EduVulcanTimetableCalendar(coordinator, key)
+    events = await cal.async_get_events(
+        coordinator.hass,
+        datetime(2026, 12, 22, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 12, 23, 23, 59, tzinfo=timezone.utc),
+    )
+    assert len(events) == 2
+    assert events[0].start == date(2026, 12, 22)
+    assert events[0].end == date(2026, 12, 23)
+    assert events[0].summary == "Zimowa przerwa"
+    assert events[1].summary == "[Additional] Kółko szachowe"
+    assert events[1].location == "105"
+
+    assert sensor_impl._next_lesson_value(snap) == "Kółko szachowe (14:40)"
+    attrs = sensor_impl._next_lesson_attrs(snap)
+    assert len(attrs["lessons"]) == 2
+    assert attrs["lessons"][0]["is_all_day"] is True
+    assert attrs["lessons"][0]["event_kind"] == "vacation"
+    assert attrs["lessons"][1]["is_extra"] is True

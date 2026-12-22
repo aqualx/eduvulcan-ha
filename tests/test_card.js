@@ -126,3 +126,45 @@ test("only the selected tab panel is rendered", () => {
   assert.deepEqual(calls, ["Schedule"]);
   assert.match(card.shadowRoot.innerHTML, /<div class="panel-body">Schedule<\/div>/);
 });
+
+test("schedule panel renders all-day events and additional classes", () => {
+  const card = new Card();
+  const nextLessonState = {
+    attributes: {
+      lessons: [
+        {
+          date: "2026-12-22",
+          start_time: "",
+          end_time: "",
+          subject: "Zimowa przerwa świąteczna",
+          is_all_day: true,
+          event_kind: "vacation",
+        },
+        {
+          date: "2026-12-22",
+          start_time: "14:40",
+          end_time: "15:25",
+          subject: "Kółko szachowe",
+          room: "105",
+          teacher: "Teacher Two",
+          is_extra: true,
+          is_all_day: false,
+          event_kind: "extra",
+        },
+      ],
+    },
+  };
+
+  const enHtml = card._renderSchedulePanel(nextLessonState, "en");
+  assert.match(enHtml, /class="row all-day"/);
+  assert.match(enHtml, /All day/);
+  assert.match(enHtml, /Holiday/);
+  assert.match(enHtml, /class="row extra"/);
+  assert.match(enHtml, /Additional/);
+  assert.match(enHtml, /Kółko szachowe/);
+
+  const plHtml = card._renderSchedulePanel(nextLessonState, "pl");
+  assert.match(plHtml, /Cały dzień/);
+  assert.match(plHtml, /Wolne/);
+  assert.match(plHtml, /Dodatkowe/);
+});

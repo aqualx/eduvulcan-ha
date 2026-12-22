@@ -328,7 +328,7 @@ def _next_lesson_value(snap: StudentSnapshot) -> str | None:
     now = dt_util.now()
     upcoming = []
     for lesson in snap.schedule:
-        if lesson.is_canceled:
+        if lesson.is_canceled or getattr(lesson, "is_all_day", False):
             continue
         start_dt = _parse_lesson_start(lesson.date_at, lesson.start_time)
         if start_dt is not None and start_dt >= now:
@@ -345,8 +345,21 @@ def _next_lesson_attrs(snap: StudentSnapshot) -> dict[str, Any]:
     today_str = now.strftime("%Y-%m-%d")
     upcoming = []
     upcoming_list: list[dict[str, Any]] = []
-    for lesson in sorted(snap.schedule, key=lambda l: (l.date_at, l.start_time, l.position)):
-        start_dt = _parse_lesson_start(lesson.date_at, lesson.start_time)
+    for lesson in sorted(
+        snap.schedule,
+        key=lambda l: (
+            l.date_at[:10],
+            0 if getattr(l, "is_all_day", False) else 1,
+            l.start_time,
+            l.position,
+        ),
+    ):
+        is_all_day = bool(getattr(lesson, "is_all_day", False)) or (
+            not lesson.start_time and not lesson.end_time
+        )
+        is_extra = bool(getattr(lesson, "is_extra", False))
+        event_kind = str(getattr(lesson, "event_kind", "") or "")
+        start_dt = None if is_all_day else _parse_lesson_start(lesson.date_at, lesson.start_time)
         if lesson.date_at[:10] >= today_str:
             item: dict[str, Any] = {
                 "date": lesson.date_at[:10],
@@ -359,7 +372,11 @@ def _next_lesson_attrs(snap: StudentSnapshot) -> dict[str, Any]:
                 "is_canceled": lesson.is_canceled,
                 "is_added": lesson.is_added,
                 "is_class_absence": lesson.is_class_absence,
+                "is_extra": is_extra,
+                "is_all_day": is_all_day,
             }
+            if event_kind:
+                item["event_kind"] = event_kind
             if lesson.change_reason:
                 item["change_reason"] = lesson.change_reason
             if lesson.change_note:
@@ -375,10 +392,10 @@ def _next_lesson_attrs(snap: StudentSnapshot) -> dict[str, Any]:
             if lesson.group_name:
                 item["group"] = lesson.group_name
             upcoming_list.append(item)
-        if not lesson.is_canceled and start_dt is not None and start_dt >= now:
+        if not lesson.is_canceled and not is_all_day and start_dt is not None and start_dt >= now:
             upcoming.append((start_dt, lesson))
     attrs: dict[str, Any] = {
-        "lessons": upcoming_list[:80],
+        "lessons": upcoming_list[:120],
         "changes": [
             {
                 "date": l["date"],

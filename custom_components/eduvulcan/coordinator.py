@@ -22,6 +22,7 @@ from eduvulcan import (
     ReauthRequiredError,
     Student,
     VulcanApiError,
+    merge_full_schedule,
     merge_schedule_changes,
 )
 
@@ -163,6 +164,26 @@ class EduVulcanDataUpdateCoordinator(DataUpdateCoordinator[dict[str, StudentSnap
             except (VulcanApiError, aiohttp.ClientError, TimeoutError) as err:
                 raise UpdateFailed(f"Error fetching eduVULCAN data for {pid}: {err}") from err
 
+            async def _fetch_optional(method_name: str, *args: Any) -> list[Any]:
+                method = getattr(student_client, method_name, None)
+                if method is None:
+                    return []
+                try:
+                    return list(await method(*args) or [])
+                except EndpointNotSupportedError:
+                    return []
+                except ReauthRequiredError as err:
+                    raise ConfigEntryAuthFailed(str(err)) from err
+                except (VulcanApiError, aiohttp.ClientError, TimeoutError) as err:
+                    raise UpdateFailed(
+                        f"Error fetching eduVULCAN {method_name} for {pid}: {err}"
+                    ) from err
+
+            extra_schedule = await _fetch_optional("get_schedule_extra", pid, today, end_date)
+            vacations = await _fetch_optional("get_vacations", pid, today, end_date)
+            trips = await _fetch_optional("get_trips", pid, today, end_date)
+            user_events = await _fetch_optional("get_user_events", pid)
+
             cache_key = (student.pupil_base_url, student.constituent_id)
             if cache_key in lucky_cache:
                 lucky, lucky_supported = lucky_cache[cache_key]
@@ -202,10 +223,23 @@ class EduVulcanDataUpdateCoordinator(DataUpdateCoordinator[dict[str, StudentSnap
             except (VulcanApiError, aiohttp.ClientError, TimeoutError) as err:
                 raise UpdateFailed(f"Error fetching eduVULCAN grade averages for {pid}: {err}") from err
 
+            merged_schedule = merge_schedule_changes(schedule, changes)
+            if extra_schedule or vacations or trips or user_events:
+                merged_schedule = merge_full_schedule(
+                    merged_schedule,
+                    [],
+                    extra_schedule=extra_schedule,
+                    vacations=vacations,
+                    trips=trips,
+                    user_events=user_events,
+                    date_from=today,
+                    date_to=end_date,
+                )
+
             snapshots[key] = StudentSnapshot(
                 student=student,
                 grades=grades,
-                schedule=merge_schedule_changes(schedule, changes),
+                schedule=merged_schedule,
                 schedule_changes=changes,
                 homework=homework,
                 exams=exams,

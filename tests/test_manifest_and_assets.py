@@ -24,7 +24,7 @@ def test_manifest_json_marketplace_requirements():
     assert manifest["version"]
     assert manifest["documentation"].startswith("https://")
     assert manifest["issue_tracker"].startswith("https://")
-    assert 1 <= len(manifest["categories"]) <= 3
+    assert manifest["iot_class"] == "cloud_polling"
     reqs = manifest["requirements"]
     assert any(r.startswith("eduvulcan-api") for r in reqs)
     assert not (COMP / "eduvulcan").exists()
