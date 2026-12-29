@@ -465,7 +465,7 @@ class EduVulcanDataUpdateCoordinator(DataUpdateCoordinator[dict[str, StudentSnap
                     )
 
         student_name = f"{snapshot.student.first_name} {snapshot.student.last_name}".strip()
-        stats_key = f"{self.config_entry.entry_id}_{key}"
+        stats_key = f"{self.config_entry.entry_id.lower()}_{key}"
 
         def _make_meta(stat_id: str, name: str) -> StatisticMetaData:
             kwargs: dict[str, Any] = {
@@ -473,6 +473,7 @@ class EduVulcanDataUpdateCoordinator(DataUpdateCoordinator[dict[str, StudentSnap
                 "name": name,
                 "source": DOMAIN,
                 "statistic_id": stat_id,
+                "unit_class": None,
                 "unit_of_measurement": None,
             }
             if StatisticMeanType is not None:
@@ -492,7 +493,7 @@ class EduVulcanDataUpdateCoordinator(DataUpdateCoordinator[dict[str, StudentSnap
                     overall_stats,
                 )
             except Exception as err:
-                _LOGGER.debug("Failed to import overall grade statistics for %s: %s", pid, err)
+                _LOGGER.warning("Failed to import overall grade statistics for %s: %s", pid, err)
 
         for subj, stats in per_subj_stats.items():
             if not stats:
@@ -508,6 +509,6 @@ class EduVulcanDataUpdateCoordinator(DataUpdateCoordinator[dict[str, StudentSnap
                     stats,
                 )
             except Exception as err:
-                _LOGGER.debug("Failed to import %s grade statistics for %s: %s", subj, pid, err)
+                _LOGGER.warning("Failed to import %s grade statistics for %s: %s", subj, pid, err)
 
         self._imported_stats_signature[key] = sig

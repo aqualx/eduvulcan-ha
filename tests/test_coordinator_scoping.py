@@ -201,6 +201,8 @@ def test_events_track_students_separately_and_identify_the_source(integration):
 
 
 def test_external_statistics_are_scoped_by_entry_and_tenant(integration, monkeypatch):
+    import re
+
     _package, module, identity, _failure, util = integration
     recorder = ModuleType("homeassistant.components.recorder")
     recorder.__path__ = []
@@ -215,8 +217,9 @@ def test_external_statistics_are_scoped_by_entry_and_tenant(integration, monkeyp
     monkeypatch.setitem(sys.modules, statistics.__name__, statistics)
     util.dt.get_default_time_zone = lambda: timezone.utc
     hass = SimpleNamespace(config=SimpleNamespace(components={"recorder"}))
+    entry_id = "01JEXAMPLE0000000000000000"
     coordinator = module.EduVulcanDataUpdateCoordinator(
-        hass, SimpleNamespace(entry_id="entry", data={}, options={}), object()
+        hass, SimpleNamespace(entry_id=entry_id, data={}, options={}), object()
     )
     pupils = [student("one"), student("two")]
     for pupil in pupils:
@@ -228,12 +231,101 @@ def test_external_statistics_are_scoped_by_entry_and_tenant(integration, monkeyp
         )
         coordinator._import_historical_statistics(module.StudentSnapshot(student=pupil, grades=[grade]))
 
-    ids = {call.args[1]["statistic_id"] for call in statistics.async_add_external_statistics.call_args_list}
+    metas = [call.args[1] for call in statistics.async_add_external_statistics.call_args_list]
+    ids = {meta["statistic_id"] for meta in metas}
+    for meta in metas:
+        assert re.fullmatch(r"eduvulcan:[a-z0-9_]+", meta["statistic_id"])
+        assert "unit_class" in meta
+        assert meta["unit_class"] is None
     for pupil in pupils:
-        prefix = f"eduvulcan:pupil_entry_{identity.student_key(pupil)}"
+        prefix = f"eduvulcan:pupil_{entry_id.lower()}_{identity.student_key(pupil)}"
         assert f"{prefix}_subjects_average" in ids
         assert f"{prefix}_avg_subject" in ids
     assert len(ids) == 4
+
+
+def test_external_statistics_import_failure_logs_warning(integration, monkeypatch, caplog):
+    import logging
+
+    _package, module, _identity, _failure, util = integration
+    recorder = ModuleType("homeassistant.components.recorder")
+    recorder.__path__ = []
+    models = ModuleType("homeassistant.components.recorder.models")
+    models.StatisticData = dict
+    models.StatisticMetaData = dict
+    models.StatisticMeanType = SimpleNamespace(ARITHMETIC="arithmetic")
+    statistics = ModuleType("homeassistant.components.recorder.statistics")
+    statistics.async_add_external_statistics = Mock(side_effect=ValueError("Invalid statistic_id"))
+    monkeypatch.setitem(sys.modules, recorder.__name__, recorder)
+    monkeypatch.setitem(sys.modules, models.__name__, models)
+    monkeypatch.setitem(sys.modules, statistics.__name__, statistics)
+    util.dt.get_default_time_zone = lambda: timezone.utc
+    hass = SimpleNamespace(config=SimpleNamespace(components={"recorder"}))
+    coordinator = module.EduVulcanDataUpdateCoordinator(
+        hass, SimpleNamespace(entry_id="01JEXAMPLE0000000000000000", data={}, options={}), object()
+    )
+    pupil = student("one")
+    pupil.first_name = "Synthetic"
+    pupil.last_name = "Student"
+    grade = SimpleNamespace(
+        id=1, created_at="2026-12-01", modified_at="2026-12-01",
+        normalized_value=5.0, value=5.0, weight=1, subject_name="Subject",
+    )
+    with caplog.at_level(logging.WARNING):
+        coordinator._import_historical_statistics(module.StudentSnapshot(student=pupil, grades=[grade]))
+
+    assert any("Failed to import overall grade statistics" in rec.message for rec in caplog.records)
+    assert any("Failed to import Subject grade statistics" in rec.message for rec in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_omits_session_and_redacts_pupil_identifiers(integration, monkeypatch):
+    import json
+
+    _package, module, identity, _failure, _util = integration
+
+    def fake_redact(data, to_redact):
+        return {
+            k: ("**REDACTED**" if k in to_redact else v)
+            for k, v in data.items()
+        }
+
+    diag_comp = ModuleType("homeassistant.components.diagnostics")
+    diag_comp.async_redact_data = fake_redact
+    monkeypatch.setitem(sys.modules, diag_comp.__name__, diag_comp)
+    diagnostics = importlib.import_module("_eduvulcan_test.diagnostics")
+
+    pupils = [student("one"), student("two")]
+    keys = [identity.student_key(p) for p in pupils]
+    coordinator = SimpleNamespace(
+        data={
+            keys[0]: module.StudentSnapshot(student=pupils[0], grades=[object()]),
+            keys[1]: module.StudentSnapshot(student=pupils[1], messages=[object(), object()]),
+        }
+    )
+    entry = SimpleNamespace(
+        entry_id="01JEXAMPLE0000000000000000",
+        data={
+            "storage_key": "eduvulcan_session.secret123",
+            "pupil_ids": keys,
+            "tenant_overrides": {},
+        },
+        options={"scan_interval": 15},
+        runtime_data=coordinator,
+    )
+
+    result = await diagnostics.async_get_config_entry_diagnostics(object(), entry)
+
+    assert "stored_session" not in result
+    assert result["entry_data"]["storage_key"] == "**REDACTED**"
+    assert result["entry_data"]["pupil_ids"] == "**REDACTED**"
+    assert list(result["snapshot_counts"].keys()) == ["student_1", "student_2"]
+    assert result["snapshot_counts"]["student_1"]["grades"] == 1
+    assert result["snapshot_counts"]["student_2"]["messages"] == 2
+    serialized = json.dumps(result)
+    for key in keys:
+        assert key not in serialized
+    assert "42" not in serialized
 
 
 @pytest.mark.asyncio

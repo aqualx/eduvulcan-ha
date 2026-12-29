@@ -7,6 +7,6 @@
   "documentation": "https://github.com/aqualx/eduvulcan-ha",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/aqualx/eduvulcan-ha/issues",
-  "requirements": ["eduvulcan-api>=0.1.2"],
+  "requirements": ["eduvulcan-api>=0.1.3"],
   "version": "0.2.1"
 }
